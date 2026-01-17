@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="th" class="h-full">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>รวมแนวข้อสอบ</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body { font-family:'Prompt',sans-serif; }
+.light-mode { --bg-primary:#f8fafc; --bg-secondary:#ffffff; --bg-card:#e2e8f0; --text-primary:#1e293b; --text-secondary:#64748b; --accent:#0284c7; --accent-hover:#0369a1; }
+.dark-mode { --bg-primary:#0f172a; --bg-secondary:#1e293b; --bg-card:#334155; --text-primary:#f1f5f9; --text-secondary:#94a3b8; --accent:#38bdf8; --accent-hover:#0ea5e9; }
+.theme-bg-primary { background-color: var(--bg-primary); }
+.theme-bg-secondary { background-color: var(--bg-secondary); }
+.theme-bg-card { background-color: var(--bg-card); }
+.theme-text-primary { color: var(--text-primary); }
+.theme-text-secondary { color: var(--text-secondary); }
+.theme-accent { color: var(--accent); }
+.theme-accent-bg { background-color: var(--accent); }
+.theme-accent-bg:hover { background-color: var(--accent-hover); }
+.card-hover { transition: all 0.3s ease; }
+.card-hover:hover { transform: translateY(-4px); box-shadow:0 12px 40px rgba(0,0,0,0.15); }
+.fade-in { animation: fadeIn 0.4s ease-out; }
+@keyframes fadeIn { from{opacity:0;transform:translateY(10px);} to{opacity:1;transform:translateY(0);} }
+.subject-tag { background: linear-gradient(135deg,var(--accent),var(--accent-hover)); padding:0.25rem 0.5rem; border-radius:9999px; color:white; font-size:0.75rem; font-weight:500; }
+.modal-overlay { background: rgba(0,0,0,0.6); backdrop-filter: blur(4px); }
+.spinner { border:3px solid var(--bg-card); border-top:3px solid var(--accent); border-radius:50%; width:24px;height:24px;animation:spin 1s linear infinite; }
+@keyframes spin{0%{transform:rotate(0deg);}100%{transform:rotate(360deg);}}
+</style>
+</head>
+<body class="h-full light-mode theme-bg-primary">
+
+<div id="app" class="h-full overflow-auto">
+<!-- Header -->
+<header class="theme-bg-secondary shadow-lg sticky top-0 z-40">
+  <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+    <div class="flex items-center gap-3 cursor-pointer" onclick="showPage('home')">
+      <div class="w-12 h-12 theme-accent-bg rounded-xl flex items-center justify-center">
+        <span class="text-white font-bold text-lg">📚</span>
+      </div>
+      <div>
+        <h1 id="site-title" class="text-xl font-bold theme-text-primary">รวมแนวข้อสอบ</h1>
+        <p id="site-subtitle" class="text-sm theme-text-secondary">แหล่งรวมข้อสอบจากทุกที่</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-3">
+      <button id="theme-toggle" onclick="toggleTheme()" class="p-3 rounded-xl theme-bg-card theme-text-primary hover:scale-105 transition-transform" title="เปลี่ยนธีม">🌓</button>
+      <button onclick="showAdminAccess()" class="p-3 rounded-xl theme-bg-card theme-text-primary hover:scale-105 transition-transform" title="Admin">⚙️</button>
+    </div>
+  </div>
+</header>
+
+<!-- Home Page -->
+<main id="page-home" class="max-w-6xl mx-auto px-4 py-8">
+  <!-- Stats -->
+  <div class="grid grid-cols-2 md:grid-cols-3 gap-4 mb-8">
+    <div class="theme-bg-secondary rounded-2xl p-5 text-center card-hover">
+      <div class="text-3xl font-bold theme-accent" id="total-exams">0</div>
+      <div class="text-sm theme-text-secondary mt-1">ข้อสอบทั้งหมด</div>
+    </div>
+    <div class="theme-bg-secondary rounded-2xl p-5 text-center card-hover">
+      <div class="text-3xl font-bold theme-accent" id="total-clicks">0</div>
+      <div class="text-sm theme-text-secondary mt-1">คลิกทั้งหมด</div>
+    </div>
+    <div class="theme-bg-secondary rounded-2xl p-5 text-center card-hover col-span-2 md:col-span-1">
+      <div class="text-3xl font-bold theme-accent" id="total-subjects">0</div>
+      <div class="text-sm theme-text-secondary mt-1">หมวดวิชา</div>
+    </div>
+  </div>
+
+  <!-- Search -->
+  <div class="theme-bg-secondary rounded-2xl p-4 mb-6 flex flex-col md:flex-row gap-4">
+    <div class="flex-1 relative">
+      <input type="text" id="search-input" placeholder="ค้นหาข้อสอบ..." class="w-full pl-4 py-3 rounded-xl theme-bg-card theme-text-primary border-none outline-none focus:ring-2 focus:ring-sky-400" oninput="filterExams()">
+    </div>
+    <select id="subject-filter" class="px-4 py-3 rounded-xl theme-bg-card theme-text-primary border-none outline-none cursor-pointer" onchange="filterExams()">
+      <option value="">ทุกหมวดวิชา</option>
+    </select>
+  </div>
+
+  <!-- Exam List -->
+  <div id="exam-list" class="grid gap-4"></div>
+  <div id="empty-state" class="hidden text-center py-16 theme-text-secondary">ยังไม่มีข้อสอบ</div>
+</main>
+
+<!-- Admin Modal -->
+<div id="admin-modal" class="fixed inset-0 z-50 hidden">
+  <div class="modal-overlay absolute inset-0" onclick="closeAdminModal()"></div>
+  <div class="absolute inset-0 flex items-center justify-center p-4">
+    <div class="theme-bg-secondary rounded-2xl p-6 w-full max-w-sm relative fade-in">
+      <button onclick="closeAdminModal()" class="absolute top-4 right-4 theme-text-secondary hover:theme-text-primary">✖️</button>
+      <h3 class="text-xl font-bold theme-text-primary mb-4">🔐 เข้าสู่ Admin</h3>
+      <input type="password" id="pin-input" placeholder="••••" class="w-full px-4 py-3 rounded-xl theme-bg-card theme-text-primary border-none outline-none text-center text-2xl mb-4">
+      <p id="pin-error" class="text-red-500 text-sm mb-4 hidden">รหัส PIN ไม่ถูกต้อง</p>
+      <button onclick="verifyPin()" class="w-full py-3 rounded-xl theme-accent-bg text-white font-semibold">เข้าสู่ระบบ</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Config
+const API_URL = "https://script.google.com/macros/s/AKfycbykomYWxhmfarT1YHOqNUOZtX12dVRN2oqRMsTSoyu_/dev";
+let exams = [];
+let isAdmin=false;
+let isDark=false;
+let deleteTarget=null;
+
+// Theme
+function toggleTheme() {
+  isDark=!isDark;
+  document.body.classList.toggle('dark-mode', isDark);
+  document.body.classList.toggle('light-mode', !isDark);
+}
+
+// Pages
+function showPage(page) { document.getElementById('page-home').classList.toggle('hidden', page!=='home'); }
+
+// Admin
+function showAdminAccess() { document.getElementById('admin-modal').classList.remove('hidden'); }
+function closeAdminModal() { document.getElementById('admin-modal').classList.add('hidden'); }
+function verifyPin() {
+  const pin=document.getElementById('pin-input').value;
+  if(pin==='1234'){ isAdmin=true; closeAdminModal(); alert('เข้าสู่ระบบ Admin แล้ว'); }
+  else { document.getElementById('pin-error').classList.remove('hidden'); }
+}
+
+// Load exams from Google Sheet
+async function loadExams(){
+  try{
+    const res=await fetch(API_URL);
+    exams=await res.json();
+    renderExams();
+  }catch(e){console.error(e);}
+}
+
+// Render exams
+function renderExams(){
+  const container=document.getElementById('exam-list');
+  const search=document.getElementById('search-input').value.toLowerCase();
+  const subjectFilter=document.getElementById('subject-filter').value;
+  const filtered=exams.filter(e=> (e.title.toLowerCase().includes(search)||e.subject.toLowerCase().includes(search)) && (!subjectFilter||e.subject===subjectFilter) );
+  if(filtered.length===0){container.innerHTML='';document.getElementById('empty-state').classList.remove('hidden'); return;}
+  document.getElementById('empty-state').classList.add('hidden');
+  container.innerHTML=filtered.map(e=>`
+    <div class="theme-bg-secondary rounded-2xl p-5 card-hover fade-in">
+      <div class="flex items-start justify-between gap-4">
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="subject-tag">${e.subject}</span>
+            <span class="theme-text-secondary text-xs">👁️ ${e.clicks}</span>
+          </div>
+          <h3 class="font-semibold theme-text-primary text-lg mb-1 truncate">${e.title}</h3>
+          <p class="theme-text-secondary text-sm truncate">${e.url}</p>
+        </div>
+        <a href="${e.url}" target="_blank" onclick="trackClick('${e.id}')" class="flex-shrink-0 px-5 py-3 rounded-xl theme-accent-bg text-white font-medium hover:scale-105 transition-transform flex items-center gap-2">เปิด</a>
+      </div>
+    </div>
+  `).join('');
+}
+
+// Track click
+async function trackClick(id){
+  const exam=exams.find(e=>e.id===id);
+  if(exam){
+    exam.clicks=(+exam.clicks)+1;
+    await fetch(API_URL,{method:'POST',body:JSON.stringify({action:'updateClicks',id:exam.id,clicks:exam.clicks})});
+    renderExams();
+  }
+}
+
+// Filter exams
+function filterExams(){ renderExams(); }
+
+loadExams();
+</script>
+
+</body>
+</html>
